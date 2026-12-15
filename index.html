@@ -130,7 +130,7 @@ function renderDiary(){var el=$("diary");if(!el)return;var t=today(),m={},order=
  var nx=rl.filter(function(e){return!e.done&&e.date>t&&get(e.id)}).map(function(e){return e.date}).sort()[0];
  var bd=$("dbadge");if(bd){bd.textContent=left;bd.style.display=left?"block":"none"}
  el.innerHTML=h+'</div>'+(nx?'<div class="dx">Next: '+esc(sd(nx))+'</div>':'')+'</div>'}
-function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(function(){t.style.display="none"},3500)}
+function toast(m,ms){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(function(){t.style.display="none"},ms||8000)}
 function fail(){toast("Could not save in this browser")}
 
 /* ---------- helpers ---------- */
@@ -185,14 +185,14 @@ function openForm(id){
 
 /* ---------- publish: embeds all notes in the page so anyone with the link can read ---------- */
 async function publish(){
- if(!ART){toast("Publishing is not enabled yet. Reload the page once and try again.");return}var j=JSON.stringify(items.map(strip)).replace(/</g,"\\u003c");
+ if(!ART){toast("Publishing is unavailable here ("+(window.__dbg||"not checked")+"). Please send Claude this text.");return}var j=JSON.stringify(items.map(strip)).replace(/</g,"\\u003c");
  if(j.length>12e6){toast("Too large to publish (over 12 MB)");return}
  var hd=[].map.call(document.head.querySelectorAll("[data-k]"),function(e){return e.outerHTML}).join("");
  var sc=document.querySelector("body > script[data-k]").outerHTML;
  var doc='<!DOCTYPE html>\n<html lang="en"><head>'+hd+'</head><body><div id="app"></div><script type="application/json" id="seed">'+j+'<\/script>'+sc+'</body></html>';
  toast("Publishing…");
  
- try{await ART.publish(doc)}catch(e){toast(e&&e.code==="conflict"?"Someone else published first. Reloading…":"Publish failed: "+((e&&e.message)||"try again"))}}
+ try{await ART.publish(doc)}catch(e){toast(e&&e.code==="conflict"?"Someone else published first. Reloading…":"Publish failed ("+((e&&e.code)||"error")+"): "+((e&&e.message)||"try again"))}}
 
 /* ---------- events ---------- */
 document.addEventListener("mousedown",function(e){
@@ -235,10 +235,10 @@ function toggleTheme(){var n=curTheme()==="dark"?"light":"dark";document.documen
 try{var sv=localStorage.getItem("en-theme");if(sv)document.documentElement.setAttribute("data-theme",sv)}catch(e){}
 build();updateTh();renderBar();renderTabs();renderList();
 (async function(){
- var ce=true,api=!!(window.claude&&window.claude.use);
- if(api){ce=false;try{var u=await claude.use("user");if(u)ce=!!(await u.isOwner())||!!(await u.canEdit())}catch(e){}}
+ var ce=true,api=!!(window.claude&&window.claude.use);window.__dbg="runtime="+(api?"yes":"no");
+ if(api){ce=false;try{var u=await claude.use("user");if(u){ce=!!(await u.isOwner())||!!(await u.canEdit());window.__dbg+=", editor="+(ce?"yes":"no")}else{window.__dbg+=", user=none"}}catch(e){}}
  if(!ce)return;
- if(api){try{ART=await claude.use("artifact")}catch(e){}if(!ART){try{ART=await claude.use("self")}catch(e){}}}
+ if(api){try{ART=await claude.use("artifact")}catch(e){}if(!ART){try{ART=await claude.use("self")}catch(e){}}window.__dbg+=", publish="+(ART?"yes":"null");}
  canEdit=true;
  try{db=await idb();var st=await tx("notes","readonly",function(s){return s.getAll()});
   if(st&&st.length)items=st;else if(seed.length){await tx("notes","readwrite",function(s){seed.forEach(function(n){s.put(strip(n))})})}
