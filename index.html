@@ -100,37 +100,36 @@ function san(h){return walk(new DOMParser().parseFromString("<body>"+h,"text/htm
 function idb(){return new Promise(function(res,rej){var r=indexedDB.open("editorial-notes",1);r.onupgradeneeded=function(){r.result.createObjectStore("notes",{keyPath:"id"});r.result.createObjectStore("meta")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
 function tx(st,mode,fn){return new Promise(function(res,rej){var t=db.transaction(st,mode),out=fn(t.objectStore(st));t.oncomplete=function(){res(out&&out.result)};t.onerror=t.onabort=function(){rej(t.error)}})}
 function strip(n){return{id:n.id,date:n.date,ts:n.ts,subject:n.subject,title:n.title,html:n.html,rev:n.rev?1:0}}
-function putN(n){return db?tx("notes","readwrite",function(s){s.put(strip(n))}):Promise.resolve()}
-function delN(id){return db?tx("notes","readwrite",function(s){s.delete(id)}):Promise.resolve()}
-function setMeta(k,v){return db?tx("meta","readwrite",function(s){s.put(v,k)}):Promise.resolve()}
+var SB="https://bfxcvafwyddrpuuntuvr.supabase.co",KEY="sb_publishable_ahQLtZP2UN0Lw7DKmosjEw_N1-LVmyv",fl=0;
+function ck(){try{return JSON.parse(localStorage.getItem("en-contrib")||"null")}catch(e){return null}}
+function sbH(){return{apikey:KEY,"Content-Type":"application/json"}}
+async function rpc(fn,args){var r=await fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:sbH(),body:JSON.stringify(args)});if(!r.ok){var t="";try{t=(await r.json()).message||""}catch(e){}throw new Error(/passcode/.test(t)?"wrong passcode":"server "+r.status)}var x=await r.text();return x?JSON.parse(x):null}
+function wrap(p){fl++;return p.then(function(v){fl--;return v},function(e){fl--;throw e})}
+function putN(n){var c=ck()||{};return wrap(rpc("editorial_save_note",{p_pass:c.pass||"",p_note:Object.assign({},strip(n),{author:n.author||c.name||""})}))}
+function delN(id){var c=ck()||{};return wrap(rpc("editorial_delete_note",{p_pass:c.pass||"",p_id:id}))}
+async function pull(){var r=await fetch(SB+"/rest/v1/editorial_notes?select=id,date,ts,subject,title,html,rev,author&order=ts.desc&limit=5000",{headers:sbH(),cache:"no-store"});if(!r.ok)throw new Error("server "+r.status);var a=await r.json();return a.map(function(n){n.rev=n.rev?1:0;n.html=n.html||"";return n})}
 var dOpen=false;
 function setDiary(on){dOpen=on;var d=$("diary");if(d)d.classList.toggle("open",on)}
 document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;if(dOpen)setDiary(false);else[].forEach.call(document.querySelectorAll(".modal.open"),function(m){m.classList.remove("open")})});
 function saveFile(){var j=JSON.stringify(items.map(strip),null,1),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([j],{type:"application/json"}));a.download="notes.json";document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500);toast("Saved notes.json. Upload it to your repository, replacing the old one.")}
 function loadFile(f){var r=new FileReader();r.onload=async function(){try{var a=JSON.parse(r.result);if(!Array.isArray(a))throw 0;var n=0,ok=[];
  a.forEach(function(x){if(!x||!x.id||!x.title)return;x.html=x.html||"";x.subject=x.subject||"Polity";x.date=x.date||today();x.ts=x.ts||Date.now();var o=get(x.id);if(o)items[items.indexOf(o)]=x;else items.push(x);ok.push(x);n++});
- if(db)await tx("notes","readwrite",function(s){ok.forEach(function(x){s.put(strip(x))})});
- renderBar();renderTabs();renderList();toast("Loaded "+n+" editorials")}catch(e){toast("That file is not a valid notes.json")}};r.readAsText(f)}
+ var done=0;for(var k=0;k<ok.length;k++){try{await putN(ok[k]);done++}catch(e2){toast("Upload stopped: "+(e2.message||e2));break}}
+ renderBar();renderTabs();renderList();toast("Uploaded "+done+" of "+n+" editorials")}catch(e){toast("That file is not a valid notes.json")}};r.readAsText(f)}
 document.addEventListener("change",function(e){if(e.target.id==="lf"&&e.target.files[0]){loadFile(e.target.files[0]);e.target.value=""}});
 function b64(s){var b=new TextEncoder().encode(s),r="";for(var i=0;i<b.length;i+=32768)r+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(r)}
 function getGh(){try{return JSON.parse(localStorage.getItem("en-gh")||"null")}catch(e){return null}}
-function openGh(){var g=getGh()||{};$("form").innerHTML='<h2>Sync settings</h2><div class="meta">Notes are committed to <b>notes.json</b> in your GitHub repository. Use a fine-grained token limited to that one repository with Contents: read and write. It is stored only in this browser.</div><label>Repository (owner/name)</label><input id="ghr" value="'+esc(g.repo||"")+'" placeholder="yourname/your-repo"><div class="two"><div><label>Branch</label><input id="ghb" value="'+esc(g.branch||"main")+'"></div><div><label>File path</label><input id="ghp" value="'+esc(g.path||"notes.json")+'"></div></div><label>Access token</label><input id="ght" type="password" value="'+esc(g.token||"")+'"><div class="row"><button class="btn" id="ghs">Save &amp; sync</button><button class="btn ghost" id="fcl">Cancel</button></div>';$("mForm").classList.add("open")}
+function openGh(){var c=ck()||{};$("form").innerHTML='<h2>Contributor sign-in</h2><div class="meta">Everyone with the passcode can add, edit and delete notes. Everyone sees every note. Your name is shown on the notes you add. Stored only in this browser.</div><label>Your name</label><input id="ghn" value="'+esc(c.name||"")+'" placeholder="e.g. Mohit"><label>Contributor passcode</label><input id="ght" type="password" value="'+esc(c.pass||"")+'"><div class="row"><button class="btn" id="ghs">Save</button><button class="btn ghost" id="fcl">Cancel</button></div>';$("mForm").classList.add("open")}
 var syncing=false;
-async function syncGh(){var g=getGh();if(!g||!g.token||!g.repo){openGh();return}if(syncing)return;syncing=true;toast("Syncing\u2026");
- try{var u="https://api.github.com/repos/"+g.repo+"/contents/"+g.path.split("/").map(encodeURIComponent).join("/"),H={Authorization:"Bearer "+g.token,Accept:"application/vnd.github+json"},sha;
-  var r=await fetch(u+"?ref="+encodeURIComponent(g.branch),{headers:H,cache:"no-store"});
-  if(r.ok)sha=(await r.json()).sha;else if(r.status!==404)throw new Error(r.status===401||r.status===403?"token rejected or missing Contents access":"GitHub "+r.status+" (check repository and branch)");
-  var body={message:"Update editorial notes "+new Date().toISOString().slice(0,16).replace("T"," "),content:b64(JSON.stringify(items.map(strip),null,1)),branch:g.branch};if(sha)body.sha=sha;
-  var p=await fetch(u,{method:"PUT",headers:H,body:JSON.stringify(body)});
-  if(!p.ok){var t=await p.text();throw new Error("GitHub "+p.status+": "+t.slice(0,120))}
-  seed=items.map(strip);sm=null;renderBar();renderList();toast("Synced \u2713 Your site shows the update in a minute or two.")}
- catch(e){toast("Sync failed: "+(e.message||e))}
- syncing=false}
+async function refresh(manual){if(syncing||fl)return;syncing=true;try{var a=await pull();items=a;sm=null;renderBar();renderTabs();renderList();if(manual)toast("Up to date \u2713 "+items.length+" editorials",3000)}catch(e){if(manual)toast("Refresh failed: "+(e.message||e))}syncing=false}
+function syncGh(){return refresh(true)}
+function auto(){if(document.hidden||document.querySelector(".modal.open"))return;refresh(false)}
+setInterval(auto,30000);document.addEventListener("visibilitychange",auto);
 function bump(){renderBar()}
 var sm=null;
 function seedMap(){if(!sm){sm={};seed.forEach(function(n){sm[n.id]=n})}return sm}
-function isPend(n){var s=seedMap()[n.id];return !s||s.title!==n.title||s.html!==n.html||s.date!==n.date||s.subject!==n.subject||(s.rev?1:0)!==(n.rev?1:0)}
-function pendInfo(){var c=0,d=0,m=seedMap(),ids={};items.forEach(function(n){ids[n.id]=1;if(isPend(n))c++});Object.keys(m).forEach(function(k){if(!ids[k])d++});return{c:c,d:d}}
+function isPend(n){return false}
+function pendInfo(){return{c:0,d:0}}
 function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function tomorrow(){var d=new Date();d.setDate(d.getDate()+1);return ymd(d)}
 function sd(d){var x=new Date(d+"T00:00:00");return isNaN(x)?d:x.toLocaleDateString(undefined,{day:"numeric",month:"short"})}
@@ -152,7 +151,7 @@ function renderDiary(){var el=$("diary");if(!el)return;var t=today(),m={},order=
  var bd=$("dbadge");if(bd){bd.textContent=left;bd.style.display=left?"block":"none"}
  el.innerHTML=h+'</div>'+(nx?'<div class="dx">Next: '+esc(sd(nx))+'</div>':'')+'</div>'}
 function toast(m,ms){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(function(){t.style.display="none"},ms||8000)}
-function fail(){toast("Could not save in this browser")}
+function fail(e){toast("Not saved to the shared notes: "+((e&&e.message)||"check your connection"))}
 
 /* ---------- helpers ---------- */
 function get(id){return items.filter(function(i){return i.id===id})[0]}
@@ -167,7 +166,7 @@ function build(){$("app").innerHTML='<div class="wrap"><header><h1>📰 Editoria
 function renderBar(){
  var rv=0;items.forEach(function(i){if(i.rev)rv++});var pi=canEdit?pendInfo():{c:0,d:0},dirty=pi.c+pi.d;
  $("stats").innerHTML='<span class="pill">📚 '+items.length+' editorials</span><span class="pill">✅ '+rv+' revised</span>'+(canEdit?(dirty?'<span class="pill">⏳ '+dirty+' not in notes.json'+(pi.d?' ('+pi.d+' deleted)':'')+'</span>':''):'<span class="pill">👀 Read-only</span>');
- $("own").innerHTML=canEdit?'<button class="btn" id="add">＋ Add</button><button class="btn" id="sync" title="Commit notes.json to GitHub">⚡ Sync'+(dirty?' ('+dirty+')':' ✓')+'</button><button class="btn ghost" id="sv" title="Download notes.json (backup)">⬇</button><button class="btn ghost" id="ld" title="Load a notes.json file">⬆</button><button class="btn ghost" id="ghcfg" title="Sync settings">⚙</button><button class="btn ghost" id="ownoff" title="Leave owner mode">🔒</button>':'<button class="btn ghost" id="ownon" title="Owner mode: edit on this device">🔧 Owner</button>';renderDiary()}
+ $("own").innerHTML=canEdit?'<button class="btn" id="add">＋ Add</button><button class="btn" id="sync" title="Load the latest notes from everyone">🔄 Refresh'+'</button><button class="btn ghost" id="sv" title="Download notes.json (backup)">⬇</button><button class="btn ghost" id="ld" title="Load a notes.json file">⬆</button><button class="btn ghost" id="ghcfg" title="Contributor name and passcode">⚙</button><button class="btn ghost" id="ownoff" title="Sign out of contributor mode">🔒</button>':'<button class="btn ghost" id="ownon" title="Sign in to add and edit notes">🔧 Contribute</button>';renderDiary()}
 function renderTabs(){
  var c={};items.forEach(function(i){c[i.subject]=(c[i.subject]||0)+1});
  var h='<button class="tab'+(tab==="All"?" on":"")+'" data-t="All">🌈 All<small>'+items.length+'</small></button>';
@@ -181,12 +180,12 @@ function renderList(){
  var h="",last="";
  rows.slice(0,limit).forEach(function(i){
   if(i.date!==last){h+='<div class="day">'+esc(fmtDay(i.date))+'</div>';last=i.date}
-  h+='<button class="item" data-id="'+esc(i.id)+'" style="--c:'+col(i.subject)+'"><div style="flex:1"><div class="t">'+(i.rev?"✅ ":"")+esc(i.title)+'</div><div class="meta"><span class="tag">'+esc(i.subject)+'</span>🕒 Added '+esc(fmtTs(i.ts))+(canEdit&&isPend(i)?' <span class="tag" style="--c:#e8590c">● Not in notes.json</span>':'')+'</div></div></button>'});
+  h+='<button class="item" data-id="'+esc(i.id)+'" style="--c:'+col(i.subject)+'"><div style="flex:1"><div class="t">'+(i.rev?"✅ ":"")+esc(i.title)+'</div><div class="meta"><span class="tag">'+esc(i.subject)+'</span>🕒 Added '+esc(fmtTs(i.ts))+(i.author?' · by '+esc(i.author):'')+(canEdit&&isPend(i)?' <span class="tag" style="--c:#e8590c">● Not in notes.json</span>':'')+'</div></div></button>'});
  if(rows.length>limit)h+='<div class="row" style="justify-content:center"><button class="btn ghost" id="more">Show more ('+(rows.length-limit)+' left)</button></div>';
  $("list").innerHTML=h;renderBar()}
 function openView(id){
  setDiary(false);openId=id;var it=get(id);if(!it)return;
- $("view").innerHTML='<div class="meta"><span class="tag" style="--c:'+col(it.subject)+'">'+esc(it.subject)+'</span>'+esc(fmtDay(it.date))+'</div><h2>'+esc(it.title)+'</h2><div class="meta">🕒 Added '+esc(fmtTs(it.ts))+(canEdit&&isPend(it)?' <span class="tag" style="--c:#e8590c">● Not in notes.json</span>':'')+'</div>'
+ $("view").innerHTML='<div class="meta"><span class="tag" style="--c:'+col(it.subject)+'">'+esc(it.subject)+'</span>'+esc(fmtDay(it.date))+'</div><h2>'+esc(it.title)+'</h2><div class="meta">🕒 Added '+esc(fmtTs(it.ts))+(it.author?' · by '+esc(it.author):'')+(canEdit&&isPend(it)?' <span class="tag" style="--c:#e8590c">● Not in notes.json</span>':'')+'</div>'
  +'<div class="row">'+(canEdit?'<button class="btn" id="rv">'+(it.rev?"↺ Unmark revised":"✅ Mark revised")+'</button><button class="btn ghost" id="ed">✏️ Edit</button><button class="btn ghost" id="dl">🗑 Delete</button>':'')+'<button class="btn ghost" id="cl">Close</button></div>'
  +reviseBox(it)+'<div class="note">'+(san(it.html)||'<span style="color:#888">No notes yet.</span>')+'</div>';
  $("mView").classList.add("open")}
@@ -220,13 +219,13 @@ document.addEventListener("click",function(e){
  var rm=e.target.closest("[data-rm]");if(rm&&openId){var dd=rm.getAttribute("data-rm");rl=rl.filter(function(x){return!(x.id===openId&&x.date===dd)});saveRl();openView(openId);renderBar();return}
  var id=e.target.id;
  if(id==="th")toggleTheme();
- else if(id==="ownon"){try{localStorage.setItem("en-owner","1")}catch(x){}location.reload()}
- else if(id==="ownoff"){try{localStorage.removeItem("en-owner")}catch(x){}location.reload()}
+ else if(id==="ownon")openGh()
+ else if(id==="ownoff"){try{localStorage.removeItem("en-owner");localStorage.removeItem("en-contrib")}catch(x){}location.reload()}
  else if(id==="sv")saveFile()
  else if(id==="ld")$("lf").click()
  else if(id==="sync")syncGh()
  else if(id==="ghcfg")openGh()
- else if(id==="ghs"){var g={repo:$("ghr").value.trim(),branch:$("ghb").value.trim()||"main",path:$("ghp").value.trim()||"notes.json",token:$("ght").value.trim()};if(!/^[\w.-]+\/[\w.-]+$/.test(g.repo)||!g.token){toast("Enter the repository as owner/name and a token");return}try{localStorage.setItem("en-gh",JSON.stringify(g))}catch(x){}$("mForm").classList.remove("open");syncGh()}
+ else if(id==="ghs"){var nm=$("ghn").value.trim(),pw=$("ght").value.trim();if(!nm||!pw){toast("Enter your name and the passcode");return}rpc("editorial_check_pass",{p_pass:pw}).then(function(ok){if(!ok){toast("Wrong passcode");return}try{localStorage.setItem("en-contrib",JSON.stringify({name:nm,pass:pw}));localStorage.setItem("en-owner","1")}catch(x){}location.reload()}).catch(function(e){toast("Could not check the passcode: "+(e.message||e))})}
  else if(id==="radd")addRev();
  else if(id==="rdone")doneRev();
  else if(id==="add")openForm();
@@ -240,7 +239,7 @@ document.addEventListener("click",function(e){
   var ti=$("ft").value.trim();if(!ti){$("ft").focus();return}
   var h=san($("fn").innerHTML),n=editId?get(editId):null;
   if(n){n.date=$("fd").value||today();n.subject=$("fs").value;n.title=ti;n.html=h;delete n._t}
-  else{n={id:uid(),date:$("fd").value||today(),ts:Date.now(),subject:$("fs").value,title:ti,html:h,rev:0};items.push(n)}
+  else{n={id:uid(),date:$("fd").value||today(),ts:Date.now(),subject:$("fs").value,title:ti,html:h,rev:0,author:(ck()||{}).name||""};items.push(n)}
   putN(n).catch(fail);bump();$("mForm").classList.remove("open");tab=n.subject;renderTabs();renderList()}
  else if(e.target.classList&&e.target.classList.contains("modal"))e.target.classList.remove("open")});
 
@@ -252,12 +251,10 @@ try{var sv=localStorage.getItem("en-theme");if(sv)document.documentElement.setAt
 build();updateTh();renderBar();renderTabs();renderList();
 (async function(){
  var ce=false;try{ce=localStorage.getItem("en-owner")==="1"}catch(x){}
- try{var r=await fetch("notes.json",{cache:"no-store"});if(r.ok){var a=await r.json();if(Array.isArray(a))seed=a.filter(function(n){return n&&n.id&&n.title}).map(function(n){n.html=n.html||"";return n})}}catch(e){}
+ var live=false;
+ try{seed=await pull();live=true}catch(e){try{var r=await fetch("notes.json",{cache:"no-store"});if(r.ok){var a=await r.json();if(Array.isArray(a))seed=a.filter(function(n){return n&&n.id&&n.title}).map(function(n){n.html=n.html||"";return n})}}catch(e2){}toast("Could not reach the notes server. Showing a saved copy.")}
  items=seed.slice();sm=null;
- if(ce){canEdit=true;
-  try{db=await idb();var st=await tx("notes","readonly",function(s){return s.getAll()});
-   if(st&&st.length)items=st;else if(seed.length){await tx("notes","readwrite",function(s){seed.forEach(function(n){s.put(strip(n))})})}}
-  catch(e){db=null;toast("Browser storage unavailable: changes will not be kept")}}
+ if(ce&&live)canEdit=true;
  renderBar();renderTabs();renderList()})();
 })();
 </script></body></html>
