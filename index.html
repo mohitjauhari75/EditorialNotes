@@ -61,6 +61,9 @@ label{display:block;font-size:.85rem;font-weight:600;margin:12px 0 4px;color:var
 .fab{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:52px;height:52px;border-radius:16px;border:0;background:#fff8d6;color:#3b3000;font-size:1.5rem;box-shadow:0 6px 16px rgba(0,0,0,.3);cursor:pointer;z-index:17;transition:transform .15s}
 .fab:hover{transform:translateY(-2px) rotate(-4deg)}
 .fab span{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:99px;background:var(--accent2);color:#fff;font:700 .72rem/20px system-ui;text-align:center;display:none}
+.note ol,.ed ol{list-style-type:decimal}.note ol ol,.ed ol ol{list-style-type:lower-alpha}.note ol ol ol,.ed ol ol ol{list-style-type:lower-roman}
+.note ul ul,.ed ul ul{list-style-type:circle}.note ul ul ul,.ed ul ul ul{list-style-type:square}
+.note blockquote,.ed blockquote{margin:0 0 0 2em;padding:0;border:0}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:99px;font-size:.9rem;display:none;z-index:40;max-width:90vw}
 </style></head><body><div id="app"></div><script type="application/json" id="seed">[{"id":"s1","date":"2026-12-15","ts":1797328800000,"subject":"Polity","title":"Sample: Why the Anti-Defection Law needs a rethink","html":"\u003cb>Tenth Schedule (1985)\u003c/b>\u003cul>\u003cli>Disqualifies legislators who defect\u003c/li>\u003cli>Speaker’s role as arbiter is criticised as partisan\u003c/li>\u003c/ul>\u003cspan style=\"background-color:rgba(255,213,0,.30);\">Kihoto Hollohan (1992): Speaker’s decision is open to judicial review\u003c/span>","rev":1},{"id":"s2","date":"2026-12-15","ts":1797328800000,"subject":"Economy","title":"Sample: Reading the latest inflation print","html":"\u003cspan style=\"color:#d62828;\">\u003cb>Food prices\u003c/b>\u003c/span> drive headline CPI volatility\u003cbr>RBI targets 4% CPI with a ±2% band","rev":0}]</script><script data-k="">
 (function(){
@@ -86,7 +89,7 @@ function walk(n){var o="";n.childNodes.forEach(function(c){
  if(!OK[t]){o+=walk(c);return}
  if(t==="BR"){o+="<br>";return}
  var inner=walk(c),st=c.style||{},css="",cl=pc(st.color||(c.getAttribute&&c.getAttribute("color")),1),bg=pc(st.backgroundColor,0);
- if(cl)css+="color:"+cl+";";if(bg)css+="background-color:"+bg+";";
+ if(cl)css+="color:"+cl+";";if(bg)css+="background-color:"+bg+";";var ml=parseFloat(st.marginLeft);if(ml>0&&ml<=240)css+="margin-left:"+ml+"px;";
  var tg=(t==="FONT"||t==="SPAN")?"span":t.toLowerCase();
  if(tg==="span"||tg==="div"||tg==="p"){var w=st.fontWeight;if(w==="bold"||+w>=600)inner="<b>"+inner+"</b>";if(st.fontStyle==="italic")inner="<i>"+inner+"</i>";if(((st.textDecorationLine||st.textDecoration||"")+"").indexOf("underline")>=0)inner="<u>"+inner+"</u>"}
  o+=css?"<"+tg+' style="'+css+'">'+inner+"</"+tg+">":(tg==="span"?inner:"<"+tg+">"+inner+"</"+tg+">")});return o}
@@ -143,7 +146,7 @@ function build(){$("app").innerHTML='<div class="wrap"><header><h1>📰 Editoria
 function renderBar(){
  var rv=0;items.forEach(function(i){if(i.rev)rv++});var pi=canEdit?pendInfo():{c:0,d:0},dirty=pi.c+pi.d;
  $("stats").innerHTML='<span class="pill">📚 '+items.length+' editorials</span><span class="pill">✅ '+rv+' revised</span>'+(canEdit?(dirty?'<span class="pill">⏳ '+dirty+' unpublished'+(pi.d?' ('+pi.d+' deleted)':'')+'</span>':''):'<span class="pill">👀 Read-only</span>');
- $("own").innerHTML=canEdit?'<button class="btn" id="add">＋ Add</button><button class="btn ghost" id="pub"'+(ART?'':' disabled title="Publishing is not available here"')+'>🌐 '+(dirty?"Publish updates":"Published ✓")+'</button>':"";renderDiary()}
+ $("own").innerHTML=canEdit?'<button class="btn" id="add">＋ Add</button><button class="btn ghost" id="pub"'+''+'>🌐 '+(dirty?"Publish updates":"Published ✓")+'</button>':"";renderDiary()}
 function renderTabs(){
  var c={};items.forEach(function(i){c[i.subject]=(c[i.subject]||0)+1});
  var h='<button class="tab'+(tab==="All"?" on":"")+'" data-t="All">🌈 All<small>'+items.length+'</small></button>';
@@ -166,22 +169,23 @@ function openView(id){
  +'<div class="row">'+(canEdit?'<button class="btn" id="rv">'+(it.rev?"↺ Unmark revised":"✅ Mark revised")+'</button><button class="btn ghost" id="ed">✏️ Edit</button><button class="btn ghost" id="dl">🗑 Delete</button>':'')+'<button class="btn ghost" id="cl">Close</button></div>'
  +reviseBox(it)+'<div class="note">'+(san(it.html)||'<span style="color:#888">No notes yet.</span>')+'</div>';
  $("mView").classList.add("open")}
-function tb(){var h='<div class="tb"><button data-c="bold" title="Bold">B</button><button data-c="italic" title="Italic"><i style="all:unset;font-style:italic">I</i></button><button data-c="underline" title="Underline"><u>U</u></button><i></i><button data-c="insertUnorderedList" title="Bullet list">• ≡</button><button data-c="insertOrderedList" title="Numbered list">1.</button><i></i>';
+function tb(){var h='<div class="tb"><button data-c="bold" title="Bold">B</button><button data-c="italic" title="Italic"><i style="all:unset;font-style:italic">I</i></button><button data-c="underline" title="Underline"><u>U</u></button><i></i><button data-c="insertUnorderedList" title="Bullet list">• ≡</button><button data-c="insertOrderedList" title="Numbered list">1.</button><button data-c="outdent" title="Move out (one level up)">⇤</button><button data-c="indent" title="Sub-point (one level in)">⇥</button><i></i>';
  FC.forEach(function(f){h+='<button class="sw" data-fc="'+f[1]+'" title="'+f[0]+' text" style="background:'+f[1]+'"></button>'});h+='<i></i>';
  HC.forEach(function(f){h+='<button class="sw hl" data-hc="'+f[1]+'" title="'+f[0]+' highlighter" style="background-image:linear-gradient('+f[1]+','+f[1]+'),linear-gradient(#fffdf6,#fffdf6)"></button>'});
  return h+'<button data-hc="transparent" title="No highlight">⌀</button><button data-c="removeFormat" title="Clear formatting">✕</button></div>'}
 function openForm(id){
  editId=id||null;var it=id?get(id):null;
  var opts=subjects().map(function(s){return'<option'+((it&&it.subject===s)?" selected":"")+'>'+esc(s)+'</option>'}).join("");
- $("form").innerHTML='<h2>'+(it?"Edit editorial":"Add editorial")+'</h2><div class="two"><div><label>Date</label><input type="date" id="fd" value="'+(it?esc(it.date):today())+'"></div><div><label>Subject</label><select id="fs">'+opts+'</select></div></div><label>Editorial title</label><input id="ft" value="'+(it?esc(it.title):"")+'" placeholder="e.g. The Hindu: Rethinking cooperative federalism"><label>Notes (type or paste; formatting is kept)</label>'+tb()+'<div class="ed" id="fn" contenteditable="true"></div><div class="row"><button class="btn" id="fsv">Save</button><button class="btn ghost" id="fcl">Cancel</button></div>';
+ $("form").innerHTML='<h2>'+(it?"Edit editorial":"Add editorial")+'</h2><div class="two"><div><label>Date</label><input type="date" id="fd" value="'+(it?esc(it.date):today())+'"></div><div><label>Subject</label><select id="fs">'+opts+'</select></div></div><label>Editorial title</label><input id="ft" value="'+(it?esc(it.title):"")+'" placeholder="e.g. The Hindu: Rethinking cooperative federalism"><label>Notes (type or paste; formatting is kept; ⇥ makes a sub-point)</label>'+tb()+'<div class="ed" id="fn" contenteditable="true"></div><div class="row"><button class="btn" id="fsv">Save</button><button class="btn ghost" id="fcl">Cancel</button></div>';
  var ed=$("fn");ed.innerHTML=it?san(it.html):"";
+ ed.addEventListener("keydown",function(e){if(e.key==="Tab"){e.preventDefault();document.execCommand(e.shiftKey?"outdent":"indent")}});
  ed.addEventListener("focus",function(){try{document.execCommand("styleWithCSS",false,true)}catch(e){}});
  ed.addEventListener("paste",function(e){e.preventDefault();var cd=e.clipboardData,h=cd.getData("text/html"),t=cd.getData("text/plain");document.execCommand("insertHTML",false,h?san(h):esc(t).replace(/\r?\n/g,"<br>"))});
  $("mForm").classList.add("open")}
 
 /* ---------- publish: embeds all notes in the page so anyone with the link can read ---------- */
 async function publish(){
- if(!ART)return;var j=JSON.stringify(items.map(strip)).replace(/</g,"\\u003c");
+ if(!ART){toast("Publishing is not enabled yet. Reload the page once and try again.");return}var j=JSON.stringify(items.map(strip)).replace(/</g,"\\u003c");
  if(j.length>12e6){toast("Too large to publish (over 12 MB)");return}
  var hd=[].map.call(document.head.querySelectorAll("[data-k]"),function(e){return e.outerHTML}).join("");
  var sc=document.querySelector("body > script[data-k]").outerHTML;
@@ -234,7 +238,7 @@ build();updateTh();renderBar();renderTabs();renderList();
  var ce=true,api=!!(window.claude&&window.claude.use);
  if(api){ce=false;try{var u=await claude.use("user");if(u)ce=!!(await u.isOwner())||!!(await u.canEdit())}catch(e){}}
  if(!ce)return;
- if(api){try{ART=await claude.use("artifact")}catch(e){}}
+ if(api){try{ART=await claude.use("artifact")}catch(e){}if(!ART){try{ART=await claude.use("self")}catch(e){}}}
  canEdit=true;
  try{db=await idb();var st=await tx("notes","readonly",function(s){return s.getAll()});
   if(st&&st.length)items=st;else if(seed.length){await tx("notes","readwrite",function(s){seed.forEach(function(n){s.put(strip(n))})})}
