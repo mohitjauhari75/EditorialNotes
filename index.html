@@ -64,6 +64,7 @@ label{display:block;font-size:.85rem;font-weight:600;margin:12px 0 4px;color:var
 .note ol,.ed ol{list-style-type:decimal}.note ol ol,.ed ol ol{list-style-type:lower-alpha}.note ol ol ol,.ed ol ol ol{list-style-type:lower-roman}
 .note ul ul,.ed ul ul{list-style-type:circle}.note ul ul ul,.ed ul ul ul{list-style-type:square}
 .note blockquote,.ed blockquote{margin:0 0 0 2em;padding:0;border:0}
+.bar{flex-wrap:wrap}#own{flex-wrap:wrap}.bar input{flex:1 1 180px;width:auto}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:99px;font-size:.9rem;display:none;z-index:40;max-width:90vw}
 </style></head><body><div id="app"></div><script data-k="">
 (function(){
@@ -111,6 +112,20 @@ function loadFile(f){var r=new FileReader();r.onload=async function(){try{var a=
  if(db)await tx("notes","readwrite",function(s){ok.forEach(function(x){s.put(strip(x))})});
  renderBar();renderTabs();renderList();toast("Loaded "+n+" editorials")}catch(e){toast("That file is not a valid notes.json")}};r.readAsText(f)}
 document.addEventListener("change",function(e){if(e.target.id==="lf"&&e.target.files[0]){loadFile(e.target.files[0]);e.target.value=""}});
+function b64(s){var b=new TextEncoder().encode(s),r="";for(var i=0;i<b.length;i+=32768)r+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(r)}
+function getGh(){try{return JSON.parse(localStorage.getItem("en-gh")||"null")}catch(e){return null}}
+function openGh(){var g=getGh()||{};$("form").innerHTML='<h2>Sync settings</h2><div class="meta">Notes are committed to <b>notes.json</b> in your GitHub repository. Use a fine-grained token limited to that one repository with Contents: read and write. It is stored only in this browser.</div><label>Repository (owner/name)</label><input id="ghr" value="'+esc(g.repo||"")+'" placeholder="yourname/your-repo"><div class="two"><div><label>Branch</label><input id="ghb" value="'+esc(g.branch||"main")+'"></div><div><label>File path</label><input id="ghp" value="'+esc(g.path||"notes.json")+'"></div></div><label>Access token</label><input id="ght" type="password" value="'+esc(g.token||"")+'"><div class="row"><button class="btn" id="ghs">Save &amp; sync</button><button class="btn ghost" id="fcl">Cancel</button></div>';$("mForm").classList.add("open")}
+var syncing=false;
+async function syncGh(){var g=getGh();if(!g||!g.token||!g.repo){openGh();return}if(syncing)return;syncing=true;toast("Syncing\u2026");
+ try{var u="https://api.github.com/repos/"+g.repo+"/contents/"+g.path.split("/").map(encodeURIComponent).join("/"),H={Authorization:"Bearer "+g.token,Accept:"application/vnd.github+json"},sha;
+  var r=await fetch(u+"?ref="+encodeURIComponent(g.branch),{headers:H,cache:"no-store"});
+  if(r.ok)sha=(await r.json()).sha;else if(r.status!==404)throw new Error(r.status===401||r.status===403?"token rejected or missing Contents access":"GitHub "+r.status+" (check repository and branch)");
+  var body={message:"Update editorial notes "+new Date().toISOString().slice(0,16).replace("T"," "),content:b64(JSON.stringify(items.map(strip),null,1)),branch:g.branch};if(sha)body.sha=sha;
+  var p=await fetch(u,{method:"PUT",headers:H,body:JSON.stringify(body)});
+  if(!p.ok){var t=await p.text();throw new Error("GitHub "+p.status+": "+t.slice(0,120))}
+  seed=items.map(strip);sm=null;renderBar();renderList();toast("Synced \u2713 Your site shows the update in a minute or two.")}
+ catch(e){toast("Sync failed: "+(e.message||e))}
+ syncing=false}
 function bump(){renderBar()}
 var sm=null;
 function seedMap(){if(!sm){sm={};seed.forEach(function(n){sm[n.id]=n})}return sm}
@@ -152,7 +167,7 @@ function build(){$("app").innerHTML='<div class="wrap"><header><h1>📰 Editoria
 function renderBar(){
  var rv=0;items.forEach(function(i){if(i.rev)rv++});var pi=canEdit?pendInfo():{c:0,d:0},dirty=pi.c+pi.d;
  $("stats").innerHTML='<span class="pill">📚 '+items.length+' editorials</span><span class="pill">✅ '+rv+' revised</span>'+(canEdit?(dirty?'<span class="pill">⏳ '+dirty+' not in notes.json'+(pi.d?' ('+pi.d+' deleted)':'')+'</span>':''):'<span class="pill">👀 Read-only</span>');
- $("own").innerHTML=canEdit?'<button class="btn" id="add">＋ Add</button><button class="btn ghost" id="sv" title="Download notes.json, then upload it to your repository">⬇ Save notes.json</button><button class="btn ghost" id="ld" title="Load a notes.json file">⬆</button><button class="btn ghost" id="ownoff" title="Leave owner mode">🔒</button>':'<button class="btn ghost" id="ownon" title="Owner mode: edit on this device">🔧 Owner</button>';renderDiary()}
+ $("own").innerHTML=canEdit?'<button class="btn" id="add">＋ Add</button><button class="btn" id="sync" title="Commit notes.json to GitHub">⚡ Sync'+(dirty?' ('+dirty+')':' ✓')+'</button><button class="btn ghost" id="sv" title="Download notes.json (backup)">⬇</button><button class="btn ghost" id="ld" title="Load a notes.json file">⬆</button><button class="btn ghost" id="ghcfg" title="Sync settings">⚙</button><button class="btn ghost" id="ownoff" title="Leave owner mode">🔒</button>':'<button class="btn ghost" id="ownon" title="Owner mode: edit on this device">🔧 Owner</button>';renderDiary()}
 function renderTabs(){
  var c={};items.forEach(function(i){c[i.subject]=(c[i.subject]||0)+1});
  var h='<button class="tab'+(tab==="All"?" on":"")+'" data-t="All">🌈 All<small>'+items.length+'</small></button>';
@@ -209,6 +224,9 @@ document.addEventListener("click",function(e){
  else if(id==="ownoff"){try{localStorage.removeItem("en-owner")}catch(x){}location.reload()}
  else if(id==="sv")saveFile()
  else if(id==="ld")$("lf").click()
+ else if(id==="sync")syncGh()
+ else if(id==="ghcfg")openGh()
+ else if(id==="ghs"){var g={repo:$("ghr").value.trim(),branch:$("ghb").value.trim()||"main",path:$("ghp").value.trim()||"notes.json",token:$("ght").value.trim()};if(!/^[\w.-]+\/[\w.-]+$/.test(g.repo)||!g.token){toast("Enter the repository as owner/name and a token");return}try{localStorage.setItem("en-gh",JSON.stringify(g))}catch(x){}$("mForm").classList.remove("open");syncGh()}
  else if(id==="radd")addRev();
  else if(id==="rdone")doneRev();
  else if(id==="add")openForm();
