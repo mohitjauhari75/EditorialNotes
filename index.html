@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8" data-k=""><title data-k="">Editorial Notes Arena</title><meta data-k="" name="claude:search" content="A study library of newspaper editorials. Titles are grouped day-wise under subject tabs such as Polity, Economy and Environment, each with the date and time added. Opening a title shows the notes exactly as typed or pasted, with bold, underline, coloured text and pastel highlights. Anyone with the link can read; the owner edits."><meta data-k="" name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style data-k="">
+<html lang="en"><head><meta charset="utf-8" data-k=""><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#6c4cf1"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><title data-k="">Editorial Notes Arena</title><meta data-k="" name="claude:search" content="A study library of newspaper editorials. Titles are grouped day-wise under subject tabs such as Polity, Economy and Environment, each with the date and time added. Opening a title shows the notes exactly as typed or pasted, with bold, underline, coloured text and pastel highlights. Anyone with the link can read; the owner edits."><meta data-k="" name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style data-k="">
 :root{--bg:#f6f5ff;--card:#fff;--ink:#1d1b3a;--mute:#6b6990;--line:#e3e0f7;--accent:#6c4cf1;--accent2:#ff7a59;--ok:#12b886;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13122a;--card:#1d1c3b;--ink:#ecebff;--mute:#9d9bc7;--line:#2f2d58;--accent:#9a85ff;--accent2:#ff9071;--ok:#3ddba6;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#13122a;--card:#1d1c3b;--ink:#ecebff;--mute:#9d9bc7;--line:#2f2d58;--accent:#9a85ff;--accent2:#ff9071;--ok:#3ddba6;color-scheme:dark}
@@ -66,6 +66,9 @@ label{display:block;font-size:.85rem;font-weight:600;margin:12px 0 4px;color:var
 .note blockquote,.ed blockquote{margin:0 0 0 2em;padding:0;border:0}
 .bar{flex-wrap:wrap}#own{flex-wrap:wrap}.bar input{flex:1 1 180px;width:auto}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:99px;font-size:.9rem;display:none;z-index:40;max-width:90vw}
+#fst{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}#flt input[type=date]{flex:0 1 150px}
+#pr{display:none}
+@media print{#app,.modal,.toast,.fab,#diary{display:none!important}body{background:#fff}#pr{display:block;color:#000;background:#fff;font:11.5pt/1.5 Georgia,serif}#pr h2{font:700 15pt system-ui,sans-serif;margin:0 0 2pt}#pr .pm{color:#555;font:9pt system-ui,sans-serif;margin-bottom:8pt}#pr .pn{margin-bottom:22pt;padding-bottom:12pt;border-bottom:1px solid #bbb}#pr .pn:last-child{border:0}}
 </style></head><body><div id="app"></div><script data-k="">
 (function(){
 var SUBJ={"Polity":"#6c4cf1","Economy":"#f59f00","Environment":"#12b886","Geography":"#1c7ed6","History & Culture":"#d6336c","Society":"#e8590c","International Relations":"#7048e8","Science & Tech":"#0ca678","Security":"#495057"};
@@ -107,7 +110,7 @@ async function rpc(fn,args){var r=await fetch(SB+"/rest/v1/rpc/"+fn,{method:"POS
 function wrap(p){fl++;return p.then(function(v){fl--;return v},function(e){fl--;throw e})}
 function putN(n){var c=ck()||{};return wrap(rpc("editorial_save_note",{p_pass:c.pass||"",p_note:Object.assign({},strip(n),{author:n.author||c.name||""})}))}
 function delN(id){var c=ck()||{};return wrap(rpc("editorial_delete_note",{p_pass:c.pass||"",p_id:id}))}
-async function pull(){var r=await fetch(SB+"/rest/v1/editorial_notes?select=id,date,ts,subject,title,html,rev,author&order=ts.desc&limit=5000",{headers:sbH(),cache:"no-store"});if(!r.ok)throw new Error("server "+r.status);var a=await r.json();return a.map(function(n){n.rev=n.rev?1:0;n.html=n.html||"";return n})}
+async function pull(){var r=await fetch(SB+"/rest/v1/editorial_notes?select=id,date,ts,subject,title,html,rev,author&order=ts.desc&limit=5000",{headers:sbH(),cache:"no-store"});if(!r.ok)throw new Error("server "+r.status);var a=await r.json();try{localStorage.setItem("en-cache",JSON.stringify(a))}catch(e){}return a.map(function(n){n.rev=n.rev?1:0;n.html=n.html||"";return n})}
 var dOpen=false;
 function setDiary(on){dOpen=on;var d=$("diary");if(d)d.classList.toggle("open",on)}
 document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;if(dOpen)setDiary(false);else[].forEach.call(document.querySelectorAll(".modal.open"),function(m){m.classList.remove("open")})});
@@ -161,11 +164,11 @@ function txt(i){return i._t||(i._t=(i.title+" "+i.html.replace(/<[^>]*>/g," ")).
 function subjects(){var s=Object.keys(SUBJ);items.forEach(function(i){if(s.indexOf(i.subject)<0)s.push(i.subject)});return s}
 
 /* ---------- render ---------- */
-function build(){$("app").innerHTML='<div class="wrap"><header><h1>📰 Editorial Notes Arena</h1><div class="stats" id="stats"></div><button class="btn ghost" id="th" title="Switch light / dark mode"></button></header><div id="diary"></div><button class="fab" id="dbtn" title="Revise list">📒<span id="dbadge"></span></button><nav class="tabs" id="tabs"></nav><div class="bar"><input id="q" type="search" placeholder="Search titles or notes…"><span id="own" style="display:flex;gap:8px"></span></div><div id="list"></div></div><div class="modal" id="mView"><div class="sheet" id="view"></div></div><div class="modal" id="mForm"><div class="sheet" id="form"></div></div><div class="toast" id="toast"></div><input type="file" id="lf" accept=".json,application/json" hidden>';
+function build(){$("app").innerHTML='<div class="wrap"><header><h1>📰 Editorial Notes Arena</h1><div class="stats" id="stats"></div><button class="btn ghost" id="th" title="Switch light / dark mode"></button></header><div id="diary"></div><button class="fab" id="dbtn" title="Revise list">📒<span id="dbadge"></span></button><nav class="tabs" id="tabs"></nav><div class="bar"><input id="q" type="search" placeholder="Search titles or notes…"><span id="own" style="display:flex;gap:8px"></span></div><div class="bar" id="flt"><select id="fst" title="Revision status"><option value="all">All notes</option><option value="not">Not revised</option><option value="rev">Revised ✅</option></select><input type="date" id="fda" title="From date"><input type="date" id="fdb" title="To date"><button class="btn ghost" id="fclr">Clear</button><button class="btn ghost" id="fpdf" title="Save the notes shown below as a PDF">📄 Export PDF</button></div><div id="list"></div></div><div class="modal" id="mView"><div class="sheet" id="view"></div></div><div class="modal" id="mForm"><div class="sheet" id="form"></div></div><div class="toast" id="toast"></div><input type="file" id="lf" accept=".json,application/json" hidden>';
  var q=$("q"),t;q.addEventListener("input",function(){clearTimeout(t);t=setTimeout(function(){limit=100;renderList()},150)})}
 function renderBar(){
  var rv=0;items.forEach(function(i){if(i.rev)rv++});var pi=canEdit?pendInfo():{c:0,d:0},dirty=pi.c+pi.d;
- $("stats").innerHTML='<span class="pill">📚 '+items.length+' editorials</span><span class="pill">✅ '+rv+' revised</span>'+(canEdit?(dirty?'<span class="pill">⏳ '+dirty+' not in notes.json'+(pi.d?' ('+pi.d+' deleted)':'')+'</span>':''):'<span class="pill">👀 Read-only</span>');
+ $("stats").innerHTML='<span class="pill">📚 '+items.length+' editorials</span><span class="pill">✅ '+rv+' revised</span><span class="pill" id="stk" style="cursor:pointer" title="See your streak">🔥 '+stk().cur+'</span>'+(canEdit?(dirty?'<span class="pill">⏳ '+dirty+' not in notes.json'+(pi.d?' ('+pi.d+' deleted)':'')+'</span>':''):'<span class="pill">👀 Read-only</span>');
  $("own").innerHTML=canEdit?'<button class="btn" id="add">＋ Add</button><button class="btn" id="sync" title="Load the latest notes from everyone">🔄 Refresh'+'</button><button class="btn ghost" id="sv" title="Download notes.json (backup)">⬇</button><button class="btn ghost" id="ld" title="Load a notes.json file">⬆</button><button class="btn ghost" id="ghcfg" title="Contributor name and passcode">⚙</button><button class="btn ghost" id="ownoff" title="Sign out of contributor mode">🔒</button>':'<button class="btn ghost" id="ownon" title="Sign in to add and edit notes">🔧 Contribute</button>';renderDiary()}
 function renderTabs(){
  var c={};items.forEach(function(i){c[i.subject]=(c[i.subject]||0)+1});
@@ -173,8 +176,7 @@ function renderTabs(){
  subjects().forEach(function(s){if(!c[s]&&tab!==s)return;h+='<button class="tab'+(tab===s?" on":"")+'" data-t="'+esc(s)+'">'+esc(s)+'<small>'+(c[s]||0)+'</small></button>'});
  $("tabs").innerHTML=h}
 function renderList(){
- var q=$("q").value.toLowerCase().trim();
- var rows=items.filter(function(i){return(tab==="All"||i.subject===tab)&&(!q||txt(i).indexOf(q)>=0)});
+ var rows=flt();
  rows.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0)});
  if(!rows.length){$("list").innerHTML='<div class="empty">Nothing here yet'+(canEdit?'. Tap <b>＋ Add</b> and paste your notes 📝':'.')+'</div>';renderBar();return}
  var h="",last="";
@@ -186,7 +188,7 @@ function renderList(){
 function openView(id){
  setDiary(false);openId=id;var it=get(id);if(!it)return;
  $("view").innerHTML='<div class="meta"><span class="tag" style="--c:'+col(it.subject)+'">'+esc(it.subject)+'</span>'+esc(fmtDay(it.date))+'</div><h2>'+esc(it.title)+'</h2><div class="meta">🕒 Added '+esc(fmtTs(it.ts))+(it.author?' · by '+esc(it.author):'')+(canEdit&&isPend(it)?' <span class="tag" style="--c:#e8590c">● Not in notes.json</span>':'')+'</div>'
- +'<div class="row">'+(canEdit?'<button class="btn" id="rv">'+(it.rev?"↺ Unmark revised":"✅ Mark revised")+'</button><button class="btn ghost" id="ed">✏️ Edit</button><button class="btn ghost" id="dl">🗑 Delete</button>':'')+'<button class="btn ghost" id="cl">Close</button></div>'
+ +'<div class="row">'+(canEdit?'<button class="btn" id="rv">'+(it.rev?"↺ Unmark revised":"✅ Mark revised")+'</button><button class="btn ghost" id="ed">✏️ Edit</button><button class="btn ghost" id="dl">🗑 Delete</button>':'')+'<button class="btn ghost" id="vpdf">📄 PDF</button><button class="btn ghost" id="cl">Close</button></div>'
  +reviseBox(it)+'<div class="note">'+(san(it.html)||'<span style="color:#888">No notes yet.</span>')+'</div>';
  $("mView").classList.add("open")}
 function tb(){var h='<div class="tb"><button data-c="bold" title="Bold">B</button><button data-c="italic" title="Italic"><i style="all:unset;font-style:italic">I</i></button><button data-c="underline" title="Underline"><u>U</u></button><i></i><button data-c="insertUnorderedList" title="Bullet list">• ≡</button><button data-c="insertOrderedList" title="Numbered list">1.</button><button data-c="outdent" title="Move out (one level up)">⇤</button><button data-c="indent" title="Sub-point (one level in)">⇥</button><i></i>';
@@ -248,11 +250,24 @@ function curTheme(){return document.documentElement.getAttribute("data-theme")||
 function updateTh(){var b=$("th");if(b)b.textContent=curTheme()==="dark"?"☀️ Light":"🌙 Dark"}
 function toggleTheme(){var n=curTheme()==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",n);try{localStorage.setItem("en-theme",n)}catch(e){}updateTh()}
 try{var sv=localStorage.getItem("en-theme");if(sv)document.documentElement.setAttribute("data-theme",sv)}catch(e){}
+var fs="all",f1="",f2="";
+function flt(){var q=$("q").value.toLowerCase().trim();return items.filter(function(i){return(tab==="All"||i.subject===tab)&&(!q||txt(i).indexOf(q)>=0)&&(fs==="rev"?i.rev:fs==="not"?!i.rev:true)&&(!f1||i.date>=f1)&&(!f2||i.date<=f2)}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0)})}
+function stk(){var s={};items.forEach(function(i){if(i.date)s[i.date]=(s[i.date]||0)+1});var d=new Date(),cur=0,best=0,run=0,p=null;if(!s[ymd(d)])d.setDate(d.getDate()-1);while(s[ymd(d)]){cur++;d.setDate(d.getDate()-1)}
+ var a=Object.keys(s).sort();a.forEach(function(k){var t=new Date(k+"T00:00:00").getTime();run=p!==null&&Math.round((t-p)/864e5)===1?run+1:1;if(run>best)best=run;p=t});return{cur:cur,best:best,s:s,days:a.length}}
+function openStreak(){var z=stk(),c="",d=new Date();d.setDate(d.getDate()-69);for(var k=0;k<70;k++){var n=z.s[ymd(d)]||0;c+='<i title="'+esc(sd(ymd(d)))+(n?': '+n+' note'+(n>1?'s':''):'')+'" style="width:100%;aspect-ratio:1;border-radius:4px;background:'+(n?'var(--accent)':'var(--line)')+';opacity:'+(n?(n>1?1:.55):.6)+'"></i>';d.setDate(d.getDate()+1)}
+ $("form").innerHTML='<h2>🔥 Your streak</h2><div class="meta">Days in a row with at least one editorial note. Just for fun.</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"><span class="pill">🔥 Current: <b>'+z.cur+'</b></span><span class="pill">🏆 Best: <b>'+z.best+'</b></span><span class="pill">📅 Days with notes: <b>'+z.days+'</b></span></div><div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:4px;margin:12px 0">'+c+'</div><div class="meta">'+(z.cur===0?"Add a note today to start a streak!":z.cur>=7?"A whole week or more. Unstoppable! 🎉":"Nice! Keep it going.")+'</div><div class="row"><button class="btn ghost" id="fcl">Close</button></div>';$("mForm").classList.add("open")}
+function pdf(rows){if(!rows.length){toast("Nothing to export");return}var p=$("pr");if(!p){p=document.createElement("div");p.id="pr";document.body.appendChild(p)}
+ p.innerHTML=rows.map(function(i){return'<div class="pn"><h2>'+esc(i.title)+'</h2><div class="pm">'+esc(i.subject)+" · "+esc(fmtDay(i.date))+(i.author?" · by "+esc(i.author):"")+(i.rev?" · revised":"")+"</div>"+san(i.html)+"</div>"}).join("");
+ var t=document.title;document.title="Editorial Notes"+(rows.length===1?" - "+rows[0].title.slice(0,50):"");toast("Choose Save as PDF in the print dialog",4000);setTimeout(function(){window.print();document.title=t},300)}
+document.addEventListener("change",function(e){var d=e.target.id;if(d==="fst"||d==="fda"||d==="fdb"){fs=$("fst").value;f1=$("fda").value;f2=$("fdb").value;limit=100;renderList()}});
+document.addEventListener("click",function(e){var d=e.target.id;if(d==="fclr"){fs="all";f1=f2="";$("fst").value="all";$("fda").value="";$("fdb").value="";limit=100;renderList()}else if(d==="fpdf")pdf(flt());else if(d==="vpdf"){var o=get(openId);if(o)pdf([o])}else if(d==="stk")openStreak()});
+function cached(){try{var c=JSON.parse(localStorage.getItem("en-cache")||"null");return Array.isArray(c)?c.map(function(n){n.rev=n.rev?1:0;n.html=n.html||"";return n}):null}catch(e){return null}}
+if("serviceWorker"in navigator&&location.protocol.indexOf("http")===0)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 build();updateTh();renderBar();renderTabs();renderList();
 (async function(){
  var ce=false;try{ce=localStorage.getItem("en-owner")==="1"}catch(x){}
  var live=false;
- try{seed=await pull();live=true}catch(e){try{var r=await fetch("notes.json",{cache:"no-store"});if(r.ok){var a=await r.json();if(Array.isArray(a))seed=a.filter(function(n){return n&&n.id&&n.title}).map(function(n){n.html=n.html||"";return n})}}catch(e2){}toast("Could not reach the notes server. Showing a saved copy.")}
+ try{seed=await pull();live=true}catch(e){var cc=cached();if(cc&&cc.length)seed=cc;else try{var r=await fetch("notes.json",{cache:"no-store"});if(r.ok){var a=await r.json();if(Array.isArray(a))seed=a.filter(function(n){return n&&n.id&&n.title}).map(function(n){n.html=n.html||"";return n})}}catch(e2){}toast("Could not reach the notes server. Showing a saved copy.")}
  items=seed.slice();sm=null;
  if(ce&&live)canEdit=true;
  renderBar();renderTabs();renderList()})();
