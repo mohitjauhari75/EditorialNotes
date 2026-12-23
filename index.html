@@ -197,7 +197,7 @@ function tb(){var h='<div class="tb"><button data-c="bold" title="Bold">B</butto
  return h+'<button data-hc="transparent" title="No highlight">⌀</button><button data-c="removeFormat" title="Clear formatting">✕</button></div>'}
 function openForm(id){
  editId=id||null;var it=id?get(id):null;
- var opts=subjects().map(function(s){return'<option'+((it&&it.subject===s)?" selected":"")+'>'+esc(s)+'</option>'}).join("");
+ var opts=subjects().map(function(s){return'<option'+((it?it.subject===s:tab===s)?" selected":"")+'>'+esc(s)+'</option>'}).join("");
  $("form").innerHTML='<h2>'+(it?"Edit editorial":"Add editorial")+'</h2><div class="two"><div><label>Date</label><input type="date" id="fd" value="'+(it?esc(it.date):today())+'"></div><div><label>Subject</label><select id="fs">'+opts+'</select></div></div><label>Editorial title</label><input id="ft" value="'+(it?esc(it.title):"")+'" placeholder="e.g. The Hindu: Rethinking cooperative federalism"><label>Notes (type or paste; formatting is kept; ⇥ makes a sub-point)</label>'+tb()+'<div class="ed" id="fn" contenteditable="true"></div><div class="row"><button class="btn" id="fsv">Save</button><button class="btn ghost" id="fcl">Cancel</button></div>';
  var ed=$("fn");ed.innerHTML=it?san(it.html):"";
  ed.addEventListener("keydown",function(e){if(e.key==="Tab"){e.preventDefault();document.execCommand(e.shiftKey?"outdent":"indent")}});
